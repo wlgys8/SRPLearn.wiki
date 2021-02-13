@@ -225,3 +225,14 @@ return (1 - GetMainLightShadowAtten(positionWS,normalWS)) * color;
 # 效果图
 
 <img src=".imgs/shadow/MainLight-Shadow.jpeg">
+
+
+
+
+# 问题
+
+这时候，如果把摄像机的far clip plane调大，我们会发现阴影质量变得越来越差。 这是因为摄像机视野越远，阴影贴图的精度就会越低。 为了解决这个问题，通常要使用`Cascaded Shadow Mapping`技术.
+
+参考文章:
+
+http://ogldev.atspace.co.uk/www/tutorial49/tutorial49.html
