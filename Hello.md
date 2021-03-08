@@ -1,11 +1,18 @@
+# 写在前面
 
-# Hello Cube
+这个系列是从0开始，使用Unity的SRP(Scriptable Render Pipeline)来实现各种渲染功能。某些地方可能会在一开始有理解不到位的地方，后面如果发现了就会返回过来修改。
 
-作为开篇，先定一个小目标，绘制一个Cube。
+作为开篇，先定一个小目标，使用SRP绘制一个Cube。
 
-# 创建自定义渲染管线
+# 1. 创建自定义渲染管线
 
-非常简单，只需要以下的代码:
+SRP中实现自定义RP，需要按以下步骤来:
+
+- 继承`RenderPipelineAsset`,实现自己的`RPAsset`
+- 继承`RenderPipeline`，实现自己的`RP`
+- 在`RPAsset`的`CreatePipeline`函数中返回自己实现的`RP`
+
+用c#代码来实现，非常简单:
 
 ```csharp
 
@@ -28,14 +35,14 @@ public class XRenderPipeline : RenderPipeline
 
 ```
 
-然后右键->Create->SRPLearn->XRendererPipelineAsset，创建一个XRendererPipelineAsset资源文件，配置到`Edit/ProjectSetting/Graphic`中即可。
+然后`右键->Create->SRPLearn->XRendererPipelineAsset`，创建一个`XRendererPipelineAsset`资源文件，配置到`Edit/ProjectSetting/Graphic`。
 
-目前这条渲染管线什么都没做，所以场景中是一片漆黑，即使创建了Cube，也是看不到的。
+这样我们就完成了项目中自定义渲染管线的配置。但目前这条渲染管线什么都没做，所以场景中是一片漆黑，即使创建了Cube，也是看不到的。
 
-# 绘制对象
+# 2. 绘制对象
 
-首先，我们看到Render函数有两个参数，分别是`ScriptableRenderContext`与`Camera[]`数组。Camera数组包含了GameView中玩家创建的所有摄像机，以及SceneView中的编辑器摄像机。
-我们需要对每个摄像机，做单独的渲染操作。
+渲染管线的绘制入口为`RenderPipeline.Render`函数，`Render`函数有两个参数，分别是`ScriptableRenderContext`与`Camera[]`数组。Camera数组包含了GameView中玩家创建的所有摄像机，以及SceneView中的编辑器摄像机。
+我们需要对每个摄像机，做单独的渲染操作。这里暂不区分SceneView与GameView
 
 ```csharp
 protected override void Render(ScriptableRenderContext context, Camera[] cameras)
@@ -54,13 +61,16 @@ RenderPerCamera实现:
 ```csharp
 
 private void RenderPerCamera(ScriptableRenderContext context,Camera camera){
-    //设置摄像机参数
+    //将camera相关参数，设置到渲染管线中
     context.SetupCameraProperties(camera);
     //对场景进行裁剪
     camera.TryGetCullingParameters( out var cullingParams);
     var cullingResults = context.Cull(ref cullingParams);
+
+    //相关参数，用来计算物体渲染时的排序
     var sortingSetting = new SortingSettings(camera);
     var drawSetting = new DrawingSettings(_shaderTag,sortingSetting);
+    //相关参数，用来过滤需要渲染的物体
     var filterSetting = new FilteringSettings(RenderQueueRange.all);
     //绘制物体
     context.DrawRenderers(cullingResults,ref drawSetting,ref filterSetting);
