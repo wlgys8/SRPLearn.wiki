@@ -4,8 +4,8 @@
 
 # 2. API分析
 
-- `CullingResults.visibleLights` - 可以获取视锥裁剪后的场景灯光列表
-- `VisibleLight` - 一个结构，包含了所需的灯光数据信息
+- [`CullingResults.visibleLights`](https://docs.unity3d.com/ScriptReference/Rendering.CullingResults-visibleLights.html) - 可以获取视锥裁剪后的场景灯光列表
+- [`VisibleLight`](https://docs.unity3d.com/ScriptReference/Rendering.VisibleLight.html) - 一个结构，包含了所需的灯光数据信息
 
 在此基础上，我们可以按照以下步骤来实现平行光源支持:
 
@@ -106,6 +106,8 @@ half4 BlinnPongLight(float3 positionWS,float3 normalWS,float shininess,half4 dif
 
 
 可以看到，这里多出了一个`_XAmbientColor`，这是环境光，可以从`RenderSettings.ambientLight`中获取，并以同样的方式传递到Shader。
+
+完整的shader可以参考项目源代码.
 
 # 4. 最终效果
 
