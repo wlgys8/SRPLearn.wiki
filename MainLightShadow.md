@@ -13,17 +13,16 @@
 
 要实现平行光阴影，一般分如下两个步骤:
 
-- Shadow Caster
-- Shadow Receiver
+- Shadow Caster (阴影投射)
+- Shadow Receiver (阴影接收)
 
 ## 2.1 Shadow Caster
   
-  
-  即从平行光的角度，以正交摄像机绘制场景，得到一张深度图，作为ShadowMapTexture
+阴影投射从平行光的角度，以正交摄像机绘制场景，得到一张深度图，作为ShadowMapTexture
 
-  <img src="https://learnopengl.com/img/advanced-lighting/shadow_mapping_theory.png">
+<img src="https://learnopengl.com/img/advanced-lighting/shadow_mapping_theory.png">
 
-  如上图所示，蓝色线条为灯光照亮区域，而黑色部分由于被遮挡形成阴影区域。其中蓝色部分会渲染到ShadowMapTexture中。
+如上图所示，蓝色线条为灯光照亮区域，而黑色部分由于被遮挡形成阴影区域。其中蓝色部分会渲染到ShadowMapTexture中。
 
 ## 2.2 Shadow Receiver: 
  
@@ -58,7 +57,7 @@ public class ShadowCasterPass{
 
 ### 3.1.1 灯光裁剪
 
-在SRP中，复杂灯光剪裁和物体裁剪运算，引擎已经做好了内部实现，我们只需要通过调用`ScriptableRenderContext.Cull`这个API来进行裁剪，并得到`CullingResult`这个结果。
+在SRP中，复杂的裁剪工作，引擎已经做好了内部实现，我们只需要通过调用`ScriptableRenderContext.Cull`这个API来进行进行。
 
 在这个系列的前两章中，我们已经完成了裁剪工作，并得到了`CullingResult`对象和`LightData`对象。我们将这两个对象从RenderPipeline中，通过`ShadowCasterPass.Execute`传递过来。其中LightData对象定义如下:
 
@@ -225,7 +224,7 @@ half4 ShadowCasterFragment(ShadowCasterVaryings input) : SV_Target
 
 ## 3.2 Shadow Receiver
 
-Shadow Receiver阶段，主要是在渲染物体的时候，利用ShadowMap贴图来计算每一个像素是否在阴影空间中。
+Shadow Receiver 是在渲染物体的时候，利用ShadowMap贴图来计算每一个像素是否在阴影空间中。
 
 ### 3.2.1 WorldToShadowMap矩阵计算
 
@@ -262,25 +261,10 @@ static Matrix4x4 GetWorldToShadowMapSpaceMatrix(Matrix4x4 proj, Matrix4x4 view)
 }
 ```
 
-ShadowMap空间的坐标分布为xy范围从0~1,z范围从0~1。但是在反向深度的情况下，z返回从1~0。[传送门 - 什么是反向深度](https://zhuanlan.zhihu.com/p/254625827)
+ShadowMap空间的坐标分布为xy范围从`0~1`,z范围从`0~1`。但是在反向深度的情况下，z返回从1~0。[传送门 - 什么是反向深度](https://zhuanlan.zhihu.com/p/254625827)
 
-然后将此矩阵传递给Shader:
+然后我们然后将此矩阵传递给Shader
 
-```csharp
-//setup shader params
-Shader.SetGlobalMatrix(ShaderProperties.MainLightMatrixWorldToShadowSpace,matrixWorldToShadowMapSpace);
- 
-```
-
-ShaderProperties定义如下:
-```csharp
-public static class ShaderProperties{
-
-    public static readonly int MainLightMatrixWorldToShadowSpace = Shader.PropertyToID("_XMainLightMatrixWorldToShadowMap");
-
-}
-
-```
 
 ### 3.2.2 Shader实现
 
@@ -309,6 +293,8 @@ float GetMainLightShadowAtten(float3 positionWS){
 
 ```
 
+其中_ShadowParams.z为阴影强度，直接取自Light组件.
+
 在Frag中，将输出颜色与阴影强度做相乘:
 
 ```hlsl
@@ -331,7 +317,7 @@ return (1 - GetMainLightShadowAtten(positionWS,normalWS)) * color;
 
 解决这个问题，通常引入Bias。 而Bias又分为Depth Bias和 Normal Bias.
 
-a. Normal Bias
+### a. Normal Bias
 
 Normal Bias是在将像素世界坐标投影到ShadowMap之前，先将其按照法线方向做一定的偏移:
 
@@ -346,7 +332,7 @@ float3 shadowMapPos = WorldToShadowMapPos(positionWS + normalWS * _ShadowParams.
 _ShadowParams.y为normal bias数值，目前直接从Light组件中读取
 
 
-b. Depth Bias.
+### b. Depth Bias.
 
 深度偏移则是直接在深度比较时，对深度值加入一定的Bias数值。 代码实现如下:
 
