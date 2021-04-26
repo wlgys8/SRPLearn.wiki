@@ -1,66 +1,57 @@
 # 平行光阴影优化
 
-前置阅读: [平行光阴影实现](https://github.com/wlgys8/SRPLearn/wiki/MainLightShadow)
+之前在SRP里通过ShadowMap的方式实现了平行光阴影[(前置内容-平行光阴影实现)](https://github.com/wlgys8/SRPLearn/wiki/MainLightShadow)，但是并未对其做过优化。遗留的问题是:
+> 随着摄像机FarClip增大，阴影质量急剧下降。
 
-在先前的平行光阴影实现方案中，随着摄像机视距增大，阴影的质量会急剧下降。
+本篇将通过**ShadowDistance**和**Cascaded Shadow Map**来解决这个问题。
 
-我们来对比观察ShadowMapTexture在不同的摄像机视距下呈现的样子:
+# 1. 问题产生的原因
 
-视距10:
+假如摄像机从如下角度去观察场景:
 
-<img src=".imgs/shadow/LightDepth_10.jpeg" width=500> 
+<img src=".imgs/shadow/MainLight-Shadow.jpeg" width=500> 
 
-视距50:
+平行光从左上角照射整个场景，其通过ShadowCaster Pass生成整个场景的ShadowMapTexture。对比观察ShadowMapTexture在不同的摄像机视距下呈现的样子:
 
-<img src=".imgs/shadow/LightDepth_50.jpeg" width=500>
+<img src=".imgs/shadow/ShadowMapChangeWithFarClip.jpeg" width=500> 
 
-视距100:
+从左到右，摄像机的FarClip依次为10，50，100
 
-<img src=".imgs/shadow/LightDepth_100.jpeg" width=500>
+可以看出，随着视距增大，摄像机近处的东西在ShadowMapTexture中所占据的有效比例越来越低。因而导致阴影的采样精度也急剧下降。
 
-可以看出，随着视距增大，摄像机近处的东西，在ShadowMapTexture中所占据的有效比例越来越低。因而导致阴影的采样精度也急剧下降。为了解决这个问题，我们必须控制单张ShadowMapTexture的有效范围，不能让其随着摄像机视距无限的增大。
+那么为了解决这个问题，最直接的一个方案自然是控制单张ShadowMapTexture的有效范围。没必要让其随着摄像机视距无限的增大。
 
-通常来说，我们对近处物体的阴影质量要求较高，而对远处物体的阴影质量要求较低。
+通常来说，近处物体在画面视觉中占比较大，因此阴影质量要求较高。而远处物体在画面中占比低，于是阴影质量要求低，甚至可以没有。
 
 从这个角度出发，我们首先来保障近处物体的阴影质量，而超出一定距离的远处物体，则不产生阴影。
 
-# ShadowDistance限制
+# 2. ShadowDistance限制
 
-在SRP中，这个操作很简单，只要在场景裁剪那一步，配置一个shadowDistance:
+在SRP中，要控制ShadowMap的有效范围很简单。只要在场景裁剪那一步，配置一个shadowDistance:
 
 ```csharp
-
 camera.TryGetCullingParameters( out var cullingParams);
-
 cullingParams.shadowDistance = 100;
-
 ```
 
 `shadowDistance = 100` 的意思是，我们强制按照100的距离来生成阴影映射贴图。否则的话，默认取的摄像机远裁剪平面距离。
 实际上，我们可以再优化一下:
 ```csharp
 cullingParams.shadowDistance = Mathf.Min(100,camera.farClipPlane - camera.nearClipPlane);
-
 ```
 
-加上`shadowDistance`限制后，就会发现，在SceneView里已经可以出现阴影了。(因为SceneView的摄像机远裁剪面通常会到好几万，没限制shadowDistance的时候，是无法正常生成阴影的)
+加上`shadowDistance`限制后就会发现，在SceneView里已经可以出现阴影了。(因为SceneView的摄像机远裁剪面通常会到好几万，没限制shadowDistance的时候，是无法正常生成阴影的)
 
-但是虽然阴影可以显示，然而效果却差强人意(从前面的ShadowMapTexture也能看出来，摄像机近处只占据了一小块)。
-下面使用`Cascaded Shadow Mapping`技术进行优化。
+但是虽然阴影可以显示，效果却差强人意。从前面的ShadowMapTexture效果图也能看出来，即便是100的视距，摄像机近处也只能占据一小块。
+下面使用`Cascaded Shadow Mapping`技术做进一步优化。
 
-# Cascaded Shadow Mapping
+# 3. Cascaded Shadow Mapping(级联阴影)
 
-参考文章:
+既然一张ShadowMap不够用，那就多来几张呗。级联阴影采用的就是这个思路。我们前面说了，近处对阴影质量高，远处对阴影质量低，因此级联阴影会针对不同距离，生成几张不同分辨率的ShadowMap。 大致如下图:
 
-Unity官方文档:  
+<img src="http://ogldev.atspace.co.uk/www/tutorial49/img7.png">
 
-https://docs.unity3d.com/Manual/shadow-cascades.html
-
-其他文章:
-
-http://ogldev.atspace.co.uk/www/tutorial49/tutorial49.html
-
-Cascaded Shadow Mapping本质是，针对不同距离，生成多张分辨率的ShadowMapTexture。例如在累计100米的视距范围内，分别按0~10、10~30、30~60、60~100生成4张1024的ShadowMapTexture。 也就是说，近距离使用高分辨率的阴影映射贴图，远距离使用低分辨率的阴影映射贴图。通常来说，我们会将这四张贴图并在一张大贴图上，形成Atlas。
+上图箭头代表光照方向，根据将摄像机视锥根据距离分成几个不同区域，每个区域对应一张ShadowMap。分区的数量和距离都是可以通过参数动态调整的。 例如我们可以在累计100米的视距范围内，分别按`0~10`、`10~30`、`30~60`、`60~100`生成4张1024的ShadowMapTexture。 这意味着近距离使用了高分辨率的阴影映射贴图，远距离使用了低分辨率的阴影映射贴图。通常来说，我们会将这四张贴图并在一张大贴图上，形成Atlas。
 
 下面使用SRP来实现，基于之前的代码进行改造。
 
@@ -78,9 +69,16 @@ public bool ComputeDirectionalShadowMatricesAndCullingPrimitives(int activeLight
 - splitRatio Vector3类型,x,y,z分别代表了1、2、3级Casade针对视距的分割比例,剩余的(1 - x - y - z)表示4级Casade占据的比例。 所以x+y+z不能超过1.
 - shadowSplitData 会返回一些额外的casade信息，例如每个Casade的CullingSpehere。
 
-## 1. 绘制Casaded ShadowMap Texture
+## 3.1 绘制Casaded ShadowMap Texture
 
-修改ShadowCasterPass.Execute函数:
+流程如下:
+
+- 遍历级联阴影每个级别
+- 计算该级别在Atlas对应的Viewport
+- 通过CommandBuffer设置好ViewPort和View&Project矩阵
+- 绘制ShadowMap到Atlas上
+
+`ShadowCasterPass.Execute`中的关键代码如下:
 
 ```csharp
 for(var i = 0; i < shadowSetting.casadeCount; i ++){
@@ -115,12 +113,6 @@ for(var i = 0; i < shadowSetting.casadeCount; i ++){
 - casadeResolution是级联阴影的分辨率，等于shadowMapResolution/casadeAtlasGridSize
 - 计算出每级casade在Atlas上的偏移位置offsetInAtlas
 
-DrawShadows前，我们需要调整`render target viewport`(因为每级Casade都只往Atlas上分配给自己的一块区域绘制)，在`SetupShadowCasade`中使用如下代码:
-
-```
-_commandBuffer.SetViewport(new Rect(offsetInAtlas.x,offsetInAtlas.y,resolution,resolution));
-
-```
 
 这样我们就得到了一张Casaded ShadowMap Texture:
 
@@ -129,13 +121,14 @@ _commandBuffer.SetViewport(new Rect(offsetInAtlas.x,offsetInAtlas.y,resolution,r
 
 可以看出，由1到4，CasadeShadowMap所包含的场景范围越来越大。
 
-### 疑问
+有疑问如下:
+
 使用Unity中`ComputeDirectionalShadowMatricesAndCullingPrimitives`接口所产生的多级Casade投影矩阵，似乎并不是按分段的方式进行区域分配的，而是一级套一级的方式，例如:
 
 2级CasadeShadowMap的范围，实际上包含了1级的所有区域。而4级则包含了整个场景。暂不清楚这么做的原因。
 
 
-## 2. 传递相关参数给Shader
+## 3.2 传递相关参数给Shader
 
 为了能正确从Casaded ShadowMap Texture中采样，我们需要准备一些数据给Shader。
 
@@ -159,13 +152,13 @@ public static readonly int CasadeCullingSpheres = Shader.PropertyToID("_XCasadeC
 - _XCasadeCullingSpheres 用来记录每个级别的Casade空间裁剪包围球，利用这个数据，我们可以在Shader的Fragment中利用像素世界坐标来计算每个像素到底应该属于哪一级的Casade。
 - _XWorldToMainLightCasadeShadowMapSpaceMatrices 用来记录每个级别的Casade世界坐标到贴图坐标转化矩阵。
 
-CullingSphere可以直接从`shadowSplitData`中获取:
+CasadeCullingSpheres表示每级Casade的空间裁剪包围球，可以直接从`shadowSplitData`中直接获取:
 
 ```csharp
 _casadeCullingSpheres[i] = shadowSplitData.cullingSphere;
 ```
 
-CasadeShadowMapSpaceMatrix的计算方式:
+CasadeShadowMapSpaceMatrix表示每级Casade从世界空间到贴图空间的转换矩阵，计算方式如下:
 
 ```csharp
 
@@ -213,9 +206,9 @@ static Matrix4x4 GetWorldToCasadeShadowMapSpaceMatrix(Matrix4x4 proj, Matrix4x4 
 }
 ```
 
-## 3. Shader计算
+## 3.3 Shader计算
 
-Shader中，我们只需要改造一下之前的`WorldToShadowMapPos`函数即可:
+Shader中，我们只需要依次从近到远，根据包围球来判定像素的世界坐标属于哪个级联阴影，并返回其采样深度。改造后的`WorldToShadowMapPos`函数如下:
 
 
 ```hlsl
@@ -248,7 +241,7 @@ float3 WorldToShadowMapPos(float3 positionWS){
 
 ```
 
-# 效果图
+# 4. 效果图
 
 最后上一下对比图，在Camera远裁剪面为1000的情况下，分别:
 
@@ -257,20 +250,20 @@ float3 WorldToShadowMapPos(float3 positionWS){
 - Shadow Distance限制到200并增加4级Casaded Shadow Mapping
 
 
-## 无ShadowDistance限制
-
-可以看出，近处和中间方块的阴影的形状都不太对
 <img src=".imgs/shadow/camera1000_no_limit.jpeg">
+上图无ShadowDistance限制时，可以看出，近处和中间方块的阴影的形状都不太对
 
-
-## ShadowDistance限制200
-
-中间方块投影的形状边缘出来了，但近处方块边缘还是比较糙
 
 <img src=".imgs/shadow/camera1000_shadowlimit200.jpeg">
 
-## 4级Casaded Shadow Mapping
+上图ShadowDistance限制200，中间方块投影的形状边缘出来了，但近处方块边缘还是比较糙。
 
-近处和中间的投影质量都明显好转
+
 <img src=".imgs/shadow/camera1000_casadedshadow.jpeg">
+上图使用了4级Casaded Shadow Mapping，近处和中间的投影质量都明显好转
 
+
+# 5. 参考
+
+
+http://ogldev.atspace.co.uk/www/tutorial49/tutorial49.html
