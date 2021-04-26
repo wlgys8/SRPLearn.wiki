@@ -64,12 +64,12 @@ public bool ComputeDirectionalShadowMatricesAndCullingPrimitives(int activeLight
 
 解释一下之前被我们忽视的split相关的几个参数:
 
-- splitIndex 表示Casade的级别索引
-- splitCount 表示当前最多几级Casade
-- splitRatio Vector3类型,x,y,z分别代表了1、2、3级Casade针对视距的分割比例,剩余的(1 - x - y - z)表示4级Casade占据的比例。 所以x+y+z不能超过1.
-- shadowSplitData 会返回一些额外的casade信息，例如每个Casade的CullingSpehere。
+- splitIndex 表示Cascade的级别索引
+- splitCount 表示当前最多几级Cascade
+- splitRatio Vector3类型,x,y,z分别代表了1、2、3级Cascade针对视距的分割比例,剩余的(1 - x - y - z)表示4级Cascade占据的比例。 所以x+y+z不能超过1.
+- shadowSplitData 会返回一些额外的Cascade信息，例如每个Cascade的CullingSpehere。
 
-## 3.1 绘制Casaded ShadowMap Texture
+## 3.1 绘制Cascaded ShadowMap Texture
 
 流程如下:
 
@@ -81,24 +81,24 @@ public bool ComputeDirectionalShadowMatricesAndCullingPrimitives(int activeLight
 `ShadowCasterPass.Execute`中的关键代码如下:
 
 ```csharp
-for(var i = 0; i < shadowSetting.casadeCount; i ++){
+for(var i = 0; i < shadowSetting.cascadeCount; i ++){
 
-    var x = i % casadeAtlasGridSize;
-    var y = i / casadeAtlasGridSize;
+    var x = i % cascadeAtlasGridSize;
+    var y = i / cascadeAtlasGridSize;
 
     //计算当前级别的级联阴影在Atlas上的偏移位置
-    var offsetInAtlas = new Vector2(x * casadeResolution,y * casadeResolution);
+    var offsetInAtlas = new Vector2(x * cascadeResolution,y * cascadeResolution);
 
     //get light matrixView,matrixProj,shadowSplitData
-    cullingResults.ComputeDirectionalShadowMatricesAndCullingPrimitives(lightData.mainLightIndex,i,shadowSetting.casadeCount,
-    casadeRatio,casadeResolution,lightComp.shadowNearPlane,out var matrixView,out var matrixProj,out var shadowSplitData);
+    cullingResults.ComputeDirectionalShadowMatricesAndCullingPrimitives(lightData.mainLightIndex,i,shadowSetting.cascadeCount,
+    cascadeRatio,cascadeResolution,lightComp.shadowNearPlane,out var matrixView,out var matrixProj,out var shadowSplitData);
     
     //generate ShadowDrawingSettings
     ShadowDrawingSettings shadowDrawSetting = new ShadowDrawingSettings(cullingResults,lightData.mainLightIndex);
     shadowDrawSetting.splitData = shadowSplitData;
     
-    //设置Casade相关参数
-    SetupShadowCasade(context,offsetInAtlas,casadeResolution,ref matrixView,ref matrixProj);
+    //设置cascade相关参数
+    SetupShadowCascade(context,offsetInAtlas,cascadeResolution,ref matrixView,ref matrixProj);
 
     //绘制阴影
     context.DrawShadows(ref shadowDrawSetting);
@@ -109,28 +109,28 @@ for(var i = 0; i < shadowSetting.casadeCount; i ++){
 }
 ```
 - 级联阴影以nxn的方式，组成一张Atlas。例如4张级联阴影贴图，就以2x2的方式组成Atlas。
-我们可以根据casadeCount，来计算出n，表示为casadeAtlasGridSize。
-- casadeResolution是级联阴影的分辨率，等于shadowMapResolution/casadeAtlasGridSize
-- 计算出每级casade在Atlas上的偏移位置offsetInAtlas
+我们可以根据cascadeCount，来计算出n，表示为cascadeAtlasGridSize。
+- cascadeResolution是级联阴影的分辨率，等于shadowMapResolution/cascadeAtlasGridSize
+- 计算出每级cascade在Atlas上的偏移位置offsetInAtlas
 
 
-这样我们就得到了一张Casaded ShadowMap Texture:
+这样我们就得到了一张Cascaded ShadowMap Texture:
 
 
 <img src=".imgs/shadow/CasadedDepth.jpeg">
 
-可以看出，由1到4，CasadeShadowMap所包含的场景范围越来越大。
+可以看出，由1到4，CascadeShadowMap所包含的场景范围越来越大。
 
 有疑问如下:
 
-使用Unity中`ComputeDirectionalShadowMatricesAndCullingPrimitives`接口所产生的多级Casade投影矩阵，似乎并不是按分段的方式进行区域分配的，而是一级套一级的方式，例如:
+使用Unity中`ComputeDirectionalShadowMatricesAndCullingPrimitives`接口所产生的多级Cascade投影矩阵，似乎并不是按分段的方式进行区域分配的，而是一级套一级的方式，例如:
 
-2级CasadeShadowMap的范围，实际上包含了1级的所有区域。而4级则包含了整个场景。暂不清楚这么做的原因。
+2级CascadeShadowMap的范围，实际上包含了1级的所有区域。而4级则包含了整个场景。暂不清楚这么做的原因。
 
 
 ## 3.2 传递相关参数给Shader
 
-为了能正确从Casaded ShadowMap Texture中采样，我们需要准备一些数据给Shader。
+为了能正确从Cascaded ShadowMap Texture中采样，我们需要准备一些数据给Shader。
 
 首先，我们把当前使用的级联阴影级数放在`_ShadowParams.w`中。
 
@@ -138,32 +138,32 @@ for(var i = 0; i < shadowSetting.casadeCount; i ++){
 
 ```csharp
 /// <summary>
-/// 类型Matrix4x4[4]，表示每级Casade从世界到贴图空间的转换矩阵
+/// 类型Matrix4x4[4]，表示每级Cascade从世界到贴图空间的转换矩阵
 /// </summary>
-public static readonly int WorldToMainLightCasadeShadowMapSpaceMatrices = Shader.PropertyToID("_XWorldToMainLightCasadeShadowMapSpaceMatrices");
+public static readonly int WorldToMainLightCascadeShadowMapSpaceMatrices = Shader.PropertyToID("_XWorldToMainLightCascadeShadowMapSpaceMatrices");
 
 /// <summary>
-/// 类型Vector4[4],表示每级Casade的空间裁剪包围球
+/// 类型Vector4[4],表示每级Cascade的空间裁剪包围球
 /// </summary>
-public static readonly int CasadeCullingSpheres = Shader.PropertyToID("_XCasadeCullingSpheres");
+public static readonly int CascadeCullingSpheres = Shader.PropertyToID("_XCascadeCullingSpheres");
 
 ```
 
-- _XCasadeCullingSpheres 用来记录每个级别的Casade空间裁剪包围球，利用这个数据，我们可以在Shader的Fragment中利用像素世界坐标来计算每个像素到底应该属于哪一级的Casade。
-- _XWorldToMainLightCasadeShadowMapSpaceMatrices 用来记录每个级别的Casade世界坐标到贴图坐标转化矩阵。
+- _XCascadeCullingSpheres 用来记录每个级别的Cascade空间裁剪包围球，利用这个数据，我们可以在Shader的Fragment中利用像素世界坐标来计算每个像素到底应该属于哪一级的Cascade。
+- _XWorldToMainLightCascadeShadowMapSpaceMatrices 用来记录每个级别的Cascade世界坐标到贴图坐标转化矩阵。
 
-CasadeCullingSpheres表示每级Casade的空间裁剪包围球，可以直接从`shadowSplitData`中直接获取:
+CascadeCullingSpheres表示每级Cascade的空间裁剪包围球，可以直接从`shadowSplitData`中直接获取:
 
 ```csharp
-_casadeCullingSpheres[i] = shadowSplitData.cullingSphere;
+_cascadeCullingSpheres[i] = shadowSplitData.cullingSphere;
 ```
 
-CasadeShadowMapSpaceMatrix表示每级Casade从世界空间到贴图空间的转换矩阵，计算方式如下:
+CascadeShadowMapSpaceMatrix表示每级Cascade从世界空间到贴图空间的转换矩阵，计算方式如下:
 
 ```csharp
 
-///casadeOffsetAndScale是归一化后的，casade在atlas上的offset和scale参数
-static Matrix4x4 GetWorldToCasadeShadowMapSpaceMatrix(Matrix4x4 proj, Matrix4x4 view,Vector4 casadeOffsetAndScale)
+///cascadeOffsetAndScale是归一化后的，cascade在atlas上的offset和scale参数
+static Matrix4x4 GetWorldToCascadeShadowMapSpaceMatrix(Matrix4x4 proj, Matrix4x4 view,Vector4 cascadeOffsetAndScale)
 {
     //检查平台是否zBuffer反转,一般情况下，z轴方向是朝屏幕内，即近小远大。但是在zBuffer反转的情况下，z轴是朝屏幕外，即近大远小。
     if (SystemInfo.usesReversedZBuffer)
@@ -191,18 +191,18 @@ static Matrix4x4 GetWorldToCasadeShadowMapSpaceMatrix(Matrix4x4 proj, Matrix4x4 
     textureScaleAndBias.m22 = 0.5f;
     textureScaleAndBias.m23 = 0.5f;
 
-    //再将uv映射到casadeShadowMap的空间
-    var casadeOffsetAndScaleMatrix = Matrix4x4.identity;
+    //再将uv映射到cascadeShadowMap的空间
+    var cascadeOffsetAndScaleMatrix = Matrix4x4.identity;
 
-    //x = x * casadeOffsetAndScale.z + casadeOffsetAndScale.x
-    casadeOffsetAndScaleMatrix.m00 = casadeOffsetAndScale.z;
-    casadeOffsetAndScaleMatrix.m03 = casadeOffsetAndScale.x;
+    //x = x * cascadeOffsetAndScale.z + cascadeOffsetAndScale.x
+    cascadeOffsetAndScaleMatrix.m00 = cascadeOffsetAndScale.z;
+    cascadeOffsetAndScaleMatrix.m03 = cascadeOffsetAndScale.x;
 
-    //y = y * casadeOffsetAndScale.w + casadeOffsetAndScale.y
-    casadeOffsetAndScaleMatrix.m11 = casadeOffsetAndScale.w;
-    casadeOffsetAndScaleMatrix.m13 = casadeOffsetAndScale.y;
+    //y = y * cascadeOffsetAndScale.w + cascadeOffsetAndScale.y
+    cascadeOffsetAndScaleMatrix.m11 = cascadeOffsetAndScale.w;
+    cascadeOffsetAndScaleMatrix.m13 = cascadeOffsetAndScale.y;
 
-    return casadeOffsetAndScaleMatrix * textureScaleAndBias * worldToShadow;
+    return cascadeOffsetAndScaleMatrix * textureScaleAndBias * worldToShadow;
 }
 ```
 
@@ -213,20 +213,20 @@ Shader中，我们只需要依次从近到远，根据包围球来判定像素�
 
 ```hlsl
 
-#define ACTIVED_CASADE_COUNT _ShadowParams.w
+#define ACTIVED_CASCADE_COUNT _ShadowParams.w
 
 ///将世界坐标转换到ShadowMapTexture空间,返回值的xy为uv，z为深度
 float3 WorldToShadowMapPos(float3 positionWS){
-    for(int i = 0; i < ACTIVED_CASADE_COUNT; i ++){
-        float4 cullingSphere = _XCasadeCullingSpheres[i];
+    for(int i = 0; i < ACTIVED_CASCADE_COUNT; i ++){
+        float4 cullingSphere = _XCascadeCullingSpheres[i];
         float3 center = cullingSphere.xyz;
         float radiusSqr = cullingSphere.w * cullingSphere.w;
         float3 d = (positionWS - center);
         //计算世界坐标是否在包围球内。
         if(dot(d,d) <= radiusSqr){
-            //如果是，就利用这一级别的Casade来进行采样
-            float4x4 worldToCasadeMatrix = _XWorldToMainLightCasadeShadowMapSpaceMatrices[i];
-            float4 shadowMapPos = mul(worldToCasadeMatrix,float4(positionWS,1));
+            //如果是，就利用这一级别的Cascade来进行采样
+            float4x4 worldToCascadeMatrix = _XWorldToMainLightCascadeShadowMapSpaceMatrices[i];
+            float4 shadowMapPos = mul(worldToCascadeMatrix,float4(positionWS,1));
             shadowMapPos /= shadowMapPos.w;
             return shadowMapPos;
         }
@@ -247,7 +247,7 @@ float3 WorldToShadowMapPos(float3 positionWS){
 
 - 无Shadow Distance限制
 - Shadow Distance限制到200
-- Shadow Distance限制到200并增加4级Casaded Shadow Mapping
+- Shadow Distance限制到200并增加4级Cascaded Shadow Mapping
 
 
 <img src=".imgs/shadow/camera1000_no_limit.jpeg">
@@ -260,7 +260,7 @@ float3 WorldToShadowMapPos(float3 positionWS){
 
 
 <img src=".imgs/shadow/camera1000_casadedshadow.jpeg">
-上图使用了4级Casaded Shadow Mapping，近处和中间的投影质量都明显好转
+上图使用了4级Cascaded Shadow Mapping，近处和中间的投影质量都明显好转
 
 
 # 5. 参考
