@@ -32,7 +32,9 @@
 
 [基于物理的光照推演](https://zhuanlan.zhihu.com/p/360507304)
 
-为了简单起见，我们先假设一个点光源的有效半径为1。空间中的一个点，与点光源距离为x。
+我们假设一个点光源的有效半径为r，空间中的一个点与光源距离为d。
+
+令$x=\frac{d}{r}$
 
 那么最直接的一个光强衰减公式为:
 
@@ -46,7 +48,7 @@ $L_{atten}=\frac{1}{x^2}$
 
 可以看出当x为1时，y并不为0。因此当物体正好处于光源的有效半径边界处时，会产生光强突变（突然从有变为无)。
 
-因此为了能平滑的使光强度在有效半径内衰减到0，不同的引擎会有不同的实现。我看了一下URP中的实现，其对Mobile和Switch平台使用了一套公式，而对其余的平台使用了另一套公式，下面分别比较一下。
+为了能平滑的使光强度在有效半径内衰减到0，不同的引擎有不同的实现。我看了一下URP中的实现，其对Mobile和Switch平台使用了一套公式，而对其余的平台使用了另一套公式，下面分别比较一下。
 
 首先对于Mobile和Switch平台，URP使用的衰减公式如下:
 
@@ -62,7 +64,7 @@ $$
 
 <img src=".imgs/light/light_atten_1.jpeg">
 
-可以看出，在x处于`[0,0.8r]`范围内时，曲线遵循1/x^2的衰减公式。而在`[0.8r,r]`范围内时，使用smooth参数使其迅速衰减到0。这种方式有一个缺点就是在0.8r处，衰减速度会突增。
+可以看出，在x处于`[0,0.8]`范围内时，曲线遵循1/x^2的衰减公式。而在`[0.8,1]`范围内时，使用smooth参数使其迅速衰减到0。这种方式有一个缺点就是在0.8r处，衰减速度会突增。
 
 再看URP在其余平台的衰减公式:
 
@@ -92,23 +94,23 @@ $$
 
 假设一个大场景中分布着100盏点光源，很明显并不是所有物体都会受100盏光源的影响。通常来说，从性能角度考虑，我们会根据光源距离物体的距离以及光源的重要程度进行排序，筛选出对物体贡献程度最高的几盏光源，来进行光照计算。 因此相比较平行光，我们在这里需要做如下额外的内容：
 
-- 1. 针对每个物体,计算出有哪些影响它的点光源要参与Shader阶段计算。
-- 2. 把这部分灯光数据传递到Shader中。
+- 针对每个物体,计算出有哪些影响它的点光源要参与Shader阶段计算。
+- 把这部分灯光数据传递到Shader中。
 
-很可惜，这部分功能目前Unity是封装在引擎中的，我们无法自定义，只能按照如下规则，来获取引擎计算后的结果:
+很可惜(也可能是很幸运)，这部分功能目前Unity是封装在引擎中的，我们无法自定义，只能按照如下规则，来获取引擎计算后的结果:
 
 - 在`DrawingSettings.perObjectData`中，开启`LightData`和`LightIndices`
 - 在Shader中加入 `#pragma multi_compile _ _LIGHTS_PER_OBJECT` 来开启LightPerObject功能
 - 定义如下的CBUFFER,其中`unity_LightData.y`中记录了影响物体的光源数量,`unity_LightIndices`每个分量记录了一盏灯光索引，累计最多`8`盏灯光。这个索引即是`cullingResults.visibleLights`的下标。
 
-    ```hlsl
-    CBUFFER_START(UnityPerDraw)
+```hlsl
+CBUFFER_START(UnityPerDraw)
 
-    real4 unity_LightData;
-    real4 unity_LightIndices[2];
+real4 unity_LightData;
+real4 unity_LightIndices[2];
 
-    CBUFFER_END
-    ```
+CBUFFER_END
+```
 
 注意: 当我们在LightInput.hlsl中定义`UnityPerDraw`的时候，会跟`UnityShaderVariables.cginc`中的定义冲突，那是因为我们之前的Shader，引进了`UnityCG.cginc`，而`UnityCG.cginc`又引用了`UnityShaderVariables.cgic`。 所以从现在开始，需要把`UnityCG.cginc`从Shader引用中移除，并自己补充缺失的相关函数。
 
