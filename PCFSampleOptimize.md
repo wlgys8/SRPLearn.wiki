@@ -38,11 +38,26 @@
 1|2|1
 ```
 
+该算法的代码如下:
+
+```hlsl
+float SampleShadowPCF3x3_4Tap_Fast(float3 uvd){
+    float offsetX = _ShadowMapSize.x * 0.5;
+    float offsetY = _ShadowMapSize.y * 0.5;
+    float4 result;
+    result.x = SampleShadowPCF(float3(uvd.x - offsetX, uvd.y - offsetY, uvd.z));
+    result.y = SampleShadowPCF(float3(uvd.x + offsetX, uvd.y - offsetY, uvd.z));
+    result.z = SampleShadowPCF(float3(uvd.x - offsetX, uvd.y + offsetY, uvd.z));
+    result.w = SampleShadowPCF(float3(uvd.x + offsetX, uvd.y + offsetY, uvd.z));
+    return dot(result,0.25);
+}
+```
+
 使用该算法产生的阴影结果如下图:
 
 <img src="./imgs/../.imgs/shadow/pcf3x3_bad.jpeg">
 
-可以看出，虽然渐变范围大了，但是渐变之间似乎存在一些明显的边界。像是一块块似的。为什么会这样呢？
+可以看出，虽然渐变范围大了，但是渐变之间似乎存在一些明显的边界，像是一块块似的。为什么会这样呢？
 
 本质原因是，线性插值是仅仅一阶连续的，其导数是不连续的。用一纬的示意图来表示就是
 
@@ -202,7 +217,7 @@ static float2 GetGroupTapUV(float2 weightsX,float2 weightsY){
 
 <img src="./imgs/../.imgs/shadow/pcf3x3_good.jpeg">
 
-看得出来渐变效果自然了很多，没有明显的像素边界了。
+看得出来同样是4次采样，呈现的渐变效果自然了很多，没有明显的突变感了。
 
 # PCF5x5
 
@@ -217,6 +232,6 @@ static float2 GetGroupTapUV(float2 weightsX,float2 weightsY){
 
 # 后记
 
-写到这里，我突然明白Unity的那套PCF代码是什么意思了，ORZ
+写到这里，我突然明白Unity的那套PCF代码是什么意思了，orz
 
 完整的项目代码，会在稍后奉上。
