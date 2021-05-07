@@ -239,4 +239,4 @@ static float2 GetGroupTapUV(float2 weightsX,float2 weightsY){
 
 写到这里，我突然明白Unity的那套PCF代码是什么意思了，orz
 
-完整的项目代码，会在稍后奉上。
+以上算法在SRP中的实现请参考这里 : [Shadow PCF的SRP实现](https://github.com/wlgys8/SRPLearn/wiki/ShadowPCF)
