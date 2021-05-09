@@ -112,7 +112,7 @@ $$
 ```
 shadowUV = shadowProj(X);
 percent = (frac(shadowUV) - 0.5) / 0.5;
-DepthBias(X) = DepthBias(B) * percent;
+DepthBias_X = DepthBias_D * percent;
 ```
 
 实际上在大多数引擎的实现中，并不会这么精确的去计算每个点的bias数值，而是对所有的点执行一个固定的Depth Bias。很明显，D点的误差是最大的，因此只要对所有的点都使用D点的bias数值，就可以修正自遮挡的问题。 
