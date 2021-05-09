@@ -68,7 +68,7 @@ shadow bias是为了解决自遮挡阴影瑕疵(shadow acne)而提出的。 由�
 |AB| = frustumSize / shadowMapSize
 ```
 
-我们从AB作橙线的垂线，相交场景蓝色平面于AB两点。易知，CD范围内的所有像素均投影到平面L上的DE区域。
+从AB作橙线的垂线，相交场景蓝色平面于CD两点。易知，CD范围内的所有像素均投影到平面L上的AB区域。
 
 由于AB代表了ShadowMap上的单个像素，因此AB像素中存储的深度值应当是CD中点F到平面L的距离，即|FE|(实际上是归一的)。
 
@@ -105,7 +105,7 @@ DepthBias(D) &= |DG| \\
 \end{aligned}
 $$
 
-那么对于CD上的任意点X，我们可以使用相似三角形的原理，从DepthBias(G)乘以对应的比例就可以了。
+那么对于CD上的任意点X，我们可以使用相似三角形的原理，从DepthBias(D)乘以对应的比例就可以了。
 
 伪代码如下:
 
@@ -274,7 +274,7 @@ $$
 我的疑问是，仅仅为了Fragment阶段省下这么一点Bias计算量，而采用Shadow Caster Bias，值得吗？
 
 
-# 7. 常见的计算优化
+# 6. 常见的计算优化
 
 在实际的实现中，为了避免三角函数运算，通常可以使用 `1 - dot(lightDir,normal)`来近似代替tan和sin，然后暴露出两个系数$C_{depth}$ 和$C_{normal}$，给予使用者进行调整。
 
