@@ -1,11 +1,10 @@
 
-# SRP抗锯齿实现
+# SRP抗锯齿实现 - MSAA
 
 在之前的文章里，已经对业界的一些抗锯齿算法做了简单的总结 - [抗锯齿算法总结](./AntiAliasSummary.md)。
-因此本篇主要聚焦在如何在SRP里实现这些算法。
+因此本篇主要聚焦在如何在SRP里实现这些算法。此篇为MSAA的实现。
 
 
-# 1. MSAA
 
 现代的GPU大多提供了MSAA支持。因此，在Unity里我们只需要申请一个支持MultiSample的RenderTexture(后面简写为RT)，然后向里面绘制就行了。流程大致如下:
 
@@ -61,15 +60,3 @@ BlitPass里使用了[CommandBuffer.Blit](https://docs.unity3d.com/ScriptReferenc
 
 上图为无抗锯齿效果，下图为MSAAx2效果。
 
-# 2. FXAA
-
-完整的算法分析请参考这篇 - [FXAA算法演义](./FXAA.md)
-
-这里将侧重SRP实现.
-
-待写...
-
-
-# 3. TAA
-
-待写...
