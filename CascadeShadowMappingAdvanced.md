@@ -2,7 +2,7 @@
 
 近日看Cascade Shadow Mapping的一些文章(以下简称CSM)，总结一下于此。
 
-CSM的思想是对摄像机视锥(Camera Frustram)进行分割，并对分割后的每个子视锥区域( Camera Subfrustum)进行单独ShadowCaster操作生成ShadowMap贴图，这样就能使用不同的精度来描述不同的区域。但是在具体到技术实现细节时，会有多种不同的方案。例如摄像机视锥区域如何分割？如何计算光视角的正交投影矩阵？
+CSM的思想是对摄像机视锥(Camera Frustram)进行分割，并对分割后的每个子视锥区域( Camera Subfrustum)进行单独ShadowCaster操作生成ShadowMap贴图，这样就能使用不同精度的阴影贴图来描述不同的区域。但是在具体到技术实现细节时，会有多种不同的方案。例如摄像机视锥区域如何分割？如何计算光视角的正交投影矩阵？
 
 一个完成的CSM流程会包含如下几个步骤:
 
