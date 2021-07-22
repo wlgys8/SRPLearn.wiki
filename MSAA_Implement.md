@@ -1,7 +1,7 @@
 
 # SRP抗锯齿实现 - MSAA
 
-在之前的文章里，已经对业界的一些抗锯齿算法做了简单的总结 - [抗锯齿算法总结](./AntiAliasSummary.md)。
+在之前的文章里，已经对业界的一些抗锯齿算法做了简单的总结 - [抗锯齿算法总结](https://github.com/wlgys8/SRPLearn/wiki/AntiAliasSummary)。
 因此本篇主要聚焦在如何在SRP里实现这些算法。此篇为MSAA的实现。
 
 
