@@ -338,7 +338,7 @@ Shader实现很简单(主要功夫还是在预计算的工具制作上)：
 ```hlsl
 float3 reflectDir = reflect(-viewDir,normalWS);
 //从_IBLSpec中提取A项
-float3 prefilteredColor = texCUBElod(_IBLSpec,float4(reflectDir,(pbrDesc.roughness)*11)).rgb;
+float3 prefilteredColor = texCUBElod(_IBLSpec,float4(reflectDir,pbrDesc.roughness*_IBLSpecMaxMip)).rgb;
 //从BRDFLUT中提取B项
 float4 scaleBias = UNITY_SAMPLE_TEX2D(_BRDFLUT,float2(brdfData.NoV,pbrDesc.roughness));
 //合成最终的间接光镜面反射亮度
@@ -372,7 +372,7 @@ $$
 本文即使用这种方式做近似。
 
 ```hlsl
-float3 indirectDiff = texCUBElod(_IBLSpec,float4(normalWS,10)) * pbrDesc.albedo * INV_PI;
+float3 indirectDiff = texCUBElod(_IBLSpec,float4(normalWS,_IBLSpecMaxMip / 3)) * pbrDesc.albedo * INV_PI;
 ```
 - Tips:这里乘了个INV_PI，因为这里用了高阶SpecularIBL做近似的缘故。如果自己烘培Diffuse Irradiance CubeMap，则这个INV_PI可以直接烘培进去，这里就不用乘了。
 
