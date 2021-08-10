@@ -41,7 +41,7 @@ _command.ClearRenderTarget(true,true,cameraRenderDescription.camera.backgroundCo
 context.ExecuteCommandBuffer(_command);
 ```
 
->**特别需要注意的是，申请MSRT的时候，我们需要将memoryless配置为RenderTextureMemoryless.MSAA，这个配置意味着在Mobile这种TBR架构上，MSAA->ResolveAA->Display-FrameBuffer整个过程可以在On-Chip Memorty上完成，而无需与System Memorty进行交互。可以大大优化Mobile上的GPU 带宽。**
+>**特别需要注意的是，申请MSRT的时候，我们需要将memoryless配置为RenderTextureMemoryless.MSAA，这个配置意味着在Mobile这种TBR架构上，MSAA->ResolveAA->Display-FrameBuffer整个过程可以在On-Chip Memory上完成，而无需与System Memory进行交互。可以大大优化Mobile上的GPU 带宽。**
 
 在完成所有的场景渲染之后，我们需要一个Pass将这张RT重新Blit输出到设备屏幕上。
 
