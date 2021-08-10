@@ -28,8 +28,6 @@ When a RenderTexture is using anti-aliasing, then any rendering into it will hap
 
 意思就是antiAliasing这个值表示了我们希望在一个像素内部生成多少个采样点。如果设为1，那就相当于没有抗锯齿效果。ResolveAA是指MultiSample-RT重新降采样为一张普通RT的过程，这个操作会自动发生在RenderTarget发生变化的时候。
 
-RenderTextureMemoryless呢？
-
 于是为了能使用MSAA，我们首先要申请一个和屏幕相同尺寸的支持AntiAliasing的RT，并将其设置为管线的RenderTarget。
 
 ```csharp
@@ -42,6 +40,8 @@ _command.SetRenderTarget(_currentColorTarget,_currentDepthTarget);
 _command.ClearRenderTarget(true,true,cameraRenderDescription.camera.backgroundColor);
 context.ExecuteCommandBuffer(_command);
 ```
+
+>**特别需要注意的是，申请MSRT的时候，我们需要将memoryless配置为RenderTextureMemoryless.MSAA，这个配置意味着在Mobile这种TBR架构上，MSAA->ResolveAA->Display-FrameBuffer整个过程可以在On-Chip Memorty上完成，而无需与System Memorty进行交互。可以大大优化Mobile上的GPU 带宽。**
 
 在完成所有的场景渲染之后，我们需要一个Pass将这张RT重新Blit输出到设备屏幕上。
 
