@@ -100,7 +100,6 @@ $$
 很可惜(也可能是很幸运)，这部分功能目前Unity是封装在引擎中的，我们无法自定义，只能按照如下规则，来获取引擎计算后的结果:
 
 - 在`DrawingSettings.perObjectData`中，开启`LightData`和`LightIndices`
-- 在Shader中加入 `#pragma multi_compile _ _LIGHTS_PER_OBJECT` 来开启LightPerObject功能
 - 定义如下的CBUFFER,其中`unity_LightData.y`中记录了影响物体的光源数量,`unity_LightIndices`每个分量记录了一盏灯光索引，累计最多`8`盏灯光。这个索引即是`cullingResults.visibleLights`的下标。
 
 ```hlsl
