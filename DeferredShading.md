@@ -266,14 +266,29 @@ Tile Based方案的思路是，将屏幕分割成许许多多的小格子，然�
 
 方案主要参考为[[3] Johan Andersson, DirectX 11 Rendering in BF3, 2012](http://developer.amd.com/wordpress/media/2012/10/GDC11_DX11inBF3.pdf)
 
+我们首先会从CPU端提供一份全局点光源信息:
+
+```hlsl
+StructuredBuffer<float4> _LightPositionAndRanges;
+StructuredBuffer<half4> _LightColors;
+uniform uint _LightCount
+```
+
 基础版本流程如下:
 
-- 将屏幕按照16x16 pixel分块，相应的ComputeShader每个ThreadGroup的线程数量也为16x16x1。因此每个ThreadGroup对应一个Tile。
+- 将屏幕按照16x16 pixel分块，每个ThreadGroup的线程数量也为16x16x1。因此每个ThreadGroup对应一个Tile。
 - 在Stage1，每个Thread代表一个像素。读取DepthTexture,然后利用InterlockedMin/InterlockedMax可以计算出每个Tile的Min/Max Depth
 - 在Stage2，每个Thread代表一个Light，因此一次性可以进行16x16=256盏灯光与Tile的相交测试。如果超出256，就for一下。
 - 在Stage3，每个Thread代表一个像素，与stage2中生成的光照列表进行着色计算，写入到RenderTexture中。
 
-用伪代码表示如下:
+每个ThreadGroup在share空间定义如下变量来记录该tile的相交光源索引:
+
+```hlsl
+groupshared uint tileVisibleLightCount = 0;
+groupshared uint tileVisibleLightIndices[MAX_LIGHT_COUNT];
+```
+
+剔除过程用伪代码表示如下:
 
 ```hlsl
 [numthreads(THREAD_NUM_X,THREAD_NUM_Y,1)]
